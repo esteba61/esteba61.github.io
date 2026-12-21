@@ -143,8 +143,14 @@ input[type=text], input[type=url] {
 
 <script>
 (function () {
-  var KEY = "radio.emisoras.v1", LAST = "radio.ultima.v1";
-  var DEFAULTS = [{ id: "caracol-cali", name: "Caracol Radio Cali", url: "https://24493.live.streamtheworld.com/CR_CALIAAC.aac" }];
+  var KEY = "radio.emisoras.v2", LAST = "radio.ultima.v2";
+  var DEFAULTS = [
+    { id: "as-colombia", name: "As Colombia", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/AS_COLAAC.aac" },
+    { id: "caracol-radio", name: "Caracol Radio", url: "https://24493.live.streamtheworld.com/CR_CALIAAC.aac" },
+    { id: "radio-activa", name: "Radio Activa", url: "https://14073.live.streamtheworld.com/RADIO_ACTIVAAAC.aac" },
+    { id: "blu-radio", name: "Blu Radio", url: "https://playerservices.streamtheworld.com/api/livestream-redirect/BLU_CALI_ADP.aac" },
+    { id: "la-x-cali", name: "La X Cali", url: "https://tupanel.info/stream/2digitalradioHDsslLIVE040" }
+  ];
 
   var audio = document.getElementById("audio");
   var $ = function (id) { return document.getElementById(id); };
@@ -156,7 +162,14 @@ input[type=text], input[type=url] {
   /* ---------- almacenamiento ---------- */
   function load() {
     try { var s = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(s)) return s; } catch (e) {}
-    return DEFAULTS.slice();
+    var base = DEFAULTS.slice();
+    try {
+      var old = JSON.parse(localStorage.getItem("radio.emisoras.v1"));
+      if (Array.isArray(old)) old.forEach(function (o) {
+        if (o && o.url && !base.some(function (b) { return b.url === o.url; })) base.push(o);
+      });
+    } catch (e) {}
+    return base;
   }
   function lastId() { try { return localStorage.getItem(LAST) || null; } catch (e) { return null; } }
   function save() {
