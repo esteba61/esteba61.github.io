@@ -1,9 +1,410 @@
-<html>
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Radio">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0F1B26">
+<title>Radio en vivo</title>
+<style>
+:root {
+  --bg: #DCE8EE; --panel: #F6FAFB; --ink: #10243A; --muted: #4F6679; --line: #A9BECB;
+  --needle: #E4432D; --onneedle: #fff;
+  color-scheme: light;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+:root:not([data-theme="light"]) { }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F1B26; --panel: #172736; --ink: #E6EEF3; --muted: #94A9B8; --line: #345166;
+    --needle: #FF6B4A; --onneedle: #1A0B07;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { height: 100%; scroll-padding-top: env(safe-area-inset-top, 0px); }
+body {
+  margin: 0; min-height: 100%; background: var(--bg); color: var(--ink);
+  font: 16px/1.4 -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+main { max-width: 520px; margin: 0 auto; padding: 28px 20px 40px; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--needle); outline-offset: 2px; }
 
+.now { min-height: 120px; }
+.status { margin: 0 0 6px; color: var(--muted); font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); flex: none; }
+.status[data-k="live"] .dot { background: var(--needle); }
+.status[data-k="loading"] .dot, .status[data-k="retry"] .dot { background: var(--muted); }
+.status[data-k="error"] .dot { background: var(--needle); opacity: .5; }
+h1 {
+  margin: 0; font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
+  font-weight: 800; font-size: clamp(38px, 12vw, 56px); line-height: 1; letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.dial { margin: 22px 0 8px; background: var(--panel); border-radius: 18px; padding: 10px 6px 0; border: 1px solid var(--line); }
+.dial svg { display: block; width: 100%; height: auto; overflow: visible; }
+.tick { stroke: var(--line); stroke-width: 1.5; }
+.mark { fill: var(--ink); }
+.mark.on { fill: var(--needle); }
+#needle { transition: transform .7s cubic-bezier(.2,.8,.2,1); }
+@media (prefers-reduced-motion: reduce) { #needle { transition: none; } }
+
+.controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin: 18px 0 30px; }
+.play {
+  width: 84px; height: 84px; border-radius: 50%; background: var(--needle); color: var(--onneedle);
+  display: grid; place-items: center;
+}
+.play svg { width: 34px; height: 34px; fill: currentColor; }
+.ghost { color: var(--muted); font-size: 14px; padding: 10px 6px; line-height: 1.2; }
+.ghost:first-child { text-align: left; }
+.ghost:last-child { text-align: right; color: var(--ink); font-weight: 600; }
+
+.listhead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+h2 { margin: 0; font-size: 18px; }
+.link { color: var(--muted); font-size: 15px; padding: 6px 0 6px 12px; }
+ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+li { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+li .row { flex: 1; text-align: left; padding: 14px 4px; min-width: 0; }
+li .name { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+li .host { display: block; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+li.cur .name { color: var(--needle); }
+li .del { color: var(--needle); font-weight: 600; font-size: 14px; padding: 14px 4px 14px 12px; }
+.empty { color: var(--muted); padding: 18px 4px; }
+
+dialog {
+  border: 0; border-radius: 22px 22px 0 0; margin: auto auto 0; width: 100%; max-width: 520px;
+  background: var(--panel); color: var(--ink); padding: 22px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+dialog::backdrop { background: rgba(8, 16, 24, .55); }
+dialog h3 { margin: 0 0 14px; font-size: 20px; }
+label.f { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
+input[type=text], input[type=url] {
+  width: 100%; font-size: 16px; padding: 12px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--ink);
+}
+.btn { display: block; width: 100%; padding: 14px; border-radius: 14px; font-weight: 700; margin-top: 16px; text-align: center; }
+.btn.main { background: var(--needle); color: var(--onneedle); }
+.btn.alt { border: 1px solid var(--line); color: var(--ink); font-weight: 600; }
+.or { text-align: center; color: var(--muted); font-size: 14px; margin: 18px 0 0; }
+#msg { min-height: 20px; margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+#msg.bad { color: var(--needle); }
+.close { margin-top: 6px; color: var(--muted); width: 100%; padding: 12px; }
+</style>
+</head>
 <body>
-  <h1>esteba61</h1>
-  <p>Welcome to my website!</p>
-  <img src="https://content.codecademy.com/articles/github-pages-via-web-app/happy-ice-cream.gif" />
-</body>
+<main>
+  <header class="now">
+    <p class="status" id="status" data-k="idle"><span class="dot"></span><span id="statusText">Listo para escuchar</span></p>
+    <h1 id="title">Elige una emisora</h1>
+  </header>
 
+  <div class="dial" aria-hidden="true"><svg id="dial" viewBox="0 0 300 76"></svg></div>
+
+  <div class="controls">
+    <button class="ghost" id="timer">Temporizador: apagado</button>
+    <button class="play" id="toggle" aria-label="Reproducir"></button>
+    <button class="ghost" id="add">Agregar emisora</button>
+  </div>
+
+  <section>
+    <div class="listhead">
+      <h2>Mis emisoras</h2>
+      <button class="link" id="edit">Editar</button>
+    </div>
+    <ul id="stations"></ul>
+  </section>
+</main>
+
+<audio id="audio" preload="none" playsinline></audio>
+
+<dialog id="dlg">
+  <h3>Agregar emisora</h3>
+  <form id="form" method="dialog" novalidate>
+    <label class="f" for="fname">Nombre (opcional)</label>
+    <input type="text" id="fname" autocomplete="off" placeholder="Caracol Radio Cali">
+    <label class="f" for="furl">Dirección del streaming</label>
+    <input type="url" id="furl" autocomplete="off" autocapitalize="off" placeholder="https://…/emisora.aac">
+    <button class="btn main" type="submit" id="submitBtn">Agregar y escuchar</button>
+  </form>
+  <p class="or">o importa una lista de reproducción</p>
+  <label class="btn alt" for="file">Elegir archivo (.xspf, .m3u, .pls)</label>
+  <input type="file" id="file" hidden>
+  <p id="msg" role="status"></p>
+  <button class="close" id="closeDlg" type="button">Cerrar</button>
+</dialog>
+
+<script>
+(function () {
+  var KEY = "radio.emisoras.v1", LAST = "radio.ultima.v1";
+  var DEFAULTS = [{ id: "caracol-cali", name: "Caracol Radio Cali", url: "https://24493.live.streamtheworld.com/CR_CALIAAC.aac" }];
+
+  var audio = document.getElementById("audio");
+  var $ = function (id) { return document.getElementById(id); };
+  var stations = load(), currentId = lastId();
+  var wantPlay = false, retries = 0, retryT = null, timerT = null;
+  var TIMERS = [0, 15, 30, 60], timerIdx = 0;
+  var iconURL = "";
+
+  /* ---------- almacenamiento ---------- */
+  function load() {
+    try { var s = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(s)) return s; } catch (e) {}
+    return DEFAULTS.slice();
+  }
+  function lastId() { try { return localStorage.getItem(LAST) || null; } catch (e) { return null; } }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(stations)); localStorage.setItem(LAST, currentId || ""); } catch (e) {}
+  }
+  function cur() { return stations.find(function (s) { return s.id === currentId; }); }
+  if (!cur() && stations.length) currentId = stations[0].id;
+
+  /* ---------- estado visual ---------- */
+  var TEXTS = { idle: "Listo para escuchar", loading: "Conectando…", live: "En vivo", retry: "Reconectando…", error: "Sin señal. Toca el botón para reintentar" };
+  function setStatus(k, text) {
+    $("status").setAttribute("data-k", k);
+    $("statusText").textContent = text || TEXTS[k];
+  }
+  var PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+  var PAUSE = '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+  function paintToggle() {
+    $("toggle").innerHTML = wantPlay ? PAUSE : PLAY;
+    $("toggle").setAttribute("aria-label", wantPlay ? "Detener" : "Reproducir");
+  }
+
+  /* ---------- dial ---------- */
+  function markX(i, n) { return 20 + ((i + 0.5) / Math.max(n, 1)) * 260; }
+  function drawDial() {
+    var svg = $("dial"), n = stations.length, h = "";
+    for (var i = 0; i <= 60; i++) {
+      var x = 10 + i * (280 / 60), len = i % 10 === 0 ? 24 : i % 5 === 0 ? 16 : 9;
+      h += '<line class="tick" x1="' + x + '" x2="' + x + '" y1="76" y2="' + (76 - len) + '"/>';
+    }
+    stations.forEach(function (s, idx) {
+      h += '<circle class="mark' + (s.id === currentId ? " on" : "") + '" cx="' + markX(idx, n) + '" cy="30" r="3.5"/>';
+    });
+    var ci = stations.findIndex(function (s) { return s.id === currentId; });
+    var nx = ci >= 0 ? markX(ci, n) : 150;
+    h += '<g id="needle" style="transform:translateX(' + nx + 'px)' + (ci < 0 ? ";opacity:.35" : "") + '">' +
+         '<line x1="0" x2="0" y1="8" y2="76" stroke="var(--needle)" stroke-width="2.5" stroke-linecap="round"/>' +
+         '<circle cx="0" cy="8" r="5" fill="var(--needle)"/></g>';
+    svg.innerHTML = h;
+  }
+
+  /* ---------- lista ---------- */
+  var editing = false;
+  function hostOf(u) { try { return new URL(u).host; } catch (e) { return u; } }
+  function render() {
+    var ul = $("stations"); ul.innerHTML = "";
+    if (!stations.length) {
+      var e = document.createElement("li"); e.className = "empty"; e.style.display = "block";
+      e.textContent = "No hay emisoras. Toca «Agregar emisora» para empezar.";
+      ul.appendChild(e);
+    }
+    stations.forEach(function (s) {
+      var li = document.createElement("li"); if (s.id === currentId) li.className = "cur";
+      var b = document.createElement("button"); b.className = "row";
+      var n = document.createElement("span"); n.className = "name"; n.textContent = s.name;
+      var hs = document.createElement("span"); hs.className = "host"; hs.textContent = hostOf(s.url);
+      b.appendChild(n); b.appendChild(hs);
+      b.addEventListener("click", function () { choose(s.id); });
+      li.appendChild(b);
+      if (editing) {
+        var d = document.createElement("button"); d.className = "del"; d.textContent = "Quitar";
+        d.addEventListener("click", function () { removeStation(s.id); });
+        li.appendChild(d);
+      }
+      ul.appendChild(li);
+    });
+    var c = cur(); $("title").textContent = c ? c.name : "Elige una emisora";
+    $("edit").textContent = editing ? "Listo" : "Editar";
+    drawDial();
+  }
+
+  /* ---------- reproducción ---------- */
+  function start() {
+    var s = cur(); if (!s) return;
+    clearTimeout(retryT);
+    wantPlay = true; setStatus(retries ? "retry" : "loading"); paintToggle();
+    audio.src = s.url;
+    var p = audio.play();
+    if (p && p.catch) p.catch(function (err) {
+      if (!wantPlay) return;
+      if (err && err.name === "NotAllowedError") fail(); else scheduleRetry();
+    });
+    setMedia(s);
+  }
+  function release() { audio.pause(); audio.removeAttribute("src"); audio.load(); }
+  function stop(text) {
+    wantPlay = false; retries = 0; clearTimeout(retryT); release();
+    setStatus("idle", text); paintToggle(); setState("paused");
+  }
+  function fail() {
+    wantPlay = false; clearTimeout(retryT); release();
+    setStatus("error"); paintToggle(); setState("paused");
+  }
+  function scheduleRetry() {
+    clearTimeout(retryT);
+    if (retries >= 5) { fail(); return; }
+    retries++; setStatus("retry");
+    retryT = setTimeout(function () { if (wantPlay) start(); }, 1200 * retries);
+  }
+  function choose(id) {
+    if (id === currentId && wantPlay) { stop(); return; }
+    currentId = id; save(); retries = 0; render(); start();
+  }
+  function removeStation(id) {
+    if (id === currentId) { stop(); currentId = null; }
+    stations = stations.filter(function (s) { return s.id !== id; });
+    if (!currentId && stations.length) currentId = stations[0].id;
+    save(); render();
+  }
+
+  audio.addEventListener("playing", function () { retries = 0; setStatus("live"); setState("playing"); });
+  audio.addEventListener("waiting", function () { if (wantPlay) setStatus("loading"); });
+  audio.addEventListener("error", function () { if (wantPlay && audio.getAttribute("src")) scheduleRetry(); });
+  audio.addEventListener("ended", function () { if (wantPlay) scheduleRetry(); });
+
+  $("toggle").addEventListener("click", function () {
+    if (wantPlay) { stop(); return; }
+    if (!cur() && stations.length) currentId = stations[0].id;
+    if (!cur()) { openDlg(); return; }
+    retries = 0; save(); render(); start();
+  });
+
+  /* ---------- pantalla de bloqueo ---------- */
+  function setState(st) { try { navigator.mediaSession.playbackState = st; } catch (e) {} }
+  function setMedia(s) {
+    if (!("mediaSession" in navigator)) return;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: s.name, artist: "En vivo", album: "Radio en vivo",
+        artwork: iconURL ? [{ src: iconURL, sizes: "180x180", type: "image/png" }] : []
+      });
+    } catch (e) {}
+  }
+  if ("mediaSession" in navigator) {
+    try {
+      navigator.mediaSession.setActionHandler("play", function () { retries = 0; start(); });
+      navigator.mediaSession.setActionHandler("pause", function () { stop(); });
+      navigator.mediaSession.setActionHandler("stop", function () { stop(); });
+    } catch (e) {}
+  }
+
+  /* ---------- temporizador ---------- */
+  $("timer").addEventListener("click", function () {
+    timerIdx = (timerIdx + 1) % TIMERS.length;
+    clearTimeout(timerT);
+    var m = TIMERS[timerIdx];
+    $("timer").textContent = "Temporizador: " + (m ? m + " min" : "apagado");
+    if (m) timerT = setTimeout(function () {
+      timerIdx = 0; $("timer").textContent = "Temporizador: apagado";
+      stop("Se detuvo por el temporizador");
+    }, m * 60000);
+  });
+
+  /* ---------- agregar / importar ---------- */
+  var dlg = $("dlg");
+  function openDlg() { $("msg").textContent = ""; $("msg").className = ""; if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); }
+  function closeDlg() { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); }
+  $("add").addEventListener("click", openDlg);
+  $("closeDlg").addEventListener("click", closeDlg);
+  $("edit").addEventListener("click", function () { editing = !editing; render(); });
+
+  function msg(t, bad) { $("msg").textContent = t; $("msg").className = bad ? "bad" : ""; }
+  function newId() { return "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function validUrl(u) {
+    try { var x = new URL(u); return x.protocol === "http:" || x.protocol === "https:"; } catch (e) { return false; }
+  }
+  function exists(u) { return stations.some(function (s) { return s.url === u; }); }
+
+  $("form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var url = $("furl").value.trim(), name = $("fname").value.trim();
+    if (!validUrl(url)) { msg("Escribe una dirección que empiece por http:// o https://", true); return; }
+    if (location.protocol === "https:" && /^http:/i.test(url)) {
+      msg("Esa dirección es http y Safari la bloqueará desde una página https. Busca la versión https.", true); return;
+    }
+    var found = stations.find(function (s) { return s.url === url; });
+    if (!found) {
+      found = { id: newId(), name: name || hostOf(url), url: url };
+      stations.push(found);
+    }
+    currentId = found.id; retries = 0; save(); render();
+    $("fname").value = ""; $("furl").value = "";
+    closeDlg(); start();
+  });
+
+  function parseList(text, fileName) {
+    var out = [];
+    if (/<playlist/i.test(text)) {
+      var doc = new DOMParser().parseFromString(text, "application/xml");
+      doc.querySelectorAll("track").forEach(function (t) {
+        var loc = t.querySelector("location"); if (!loc) return;
+        var ti = t.querySelector("title");
+        out.push({ name: ti ? ti.textContent.trim() : "", url: loc.textContent.trim() });
+      });
+    } else {
+      var pending = "";
+      text.split(/\r?\n/).forEach(function (raw) {
+        var l = raw.trim();
+        if (/^#EXTINF/i.test(l)) { pending = l.split(",").slice(1).join(",").trim(); return; }
+        var m = l.match(/^File\d+=(.+)$/i), u = m ? m[1].trim() : l;
+        if (/^https?:\/\//i.test(u)) { out.push({ name: pending, url: u }); pending = ""; }
+      });
+    }
+    var base = (fileName || "").replace(/\.[^.]+$/, "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim();
+    out.forEach(function (o) {
+      if (!o.name) o.name = out.length === 1 && base ? base : hostOf(o.url);
+    });
+    return out;
+  }
+
+  $("file").addEventListener("change", function (ev) {
+    var f = ev.target.files && ev.target.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      var list = parseList(String(r.result), f.name), added = 0, skipped = 0, last = null;
+      list.forEach(function (o) {
+        if (!validUrl(o.url) || (location.protocol === "https:" && /^http:/i.test(o.url))) { skipped++; return; }
+        if (exists(o.url)) { last = stations.find(function (s) { return s.url === o.url; }); return; }
+        last = { id: newId(), name: o.name, url: o.url }; stations.push(last); added++;
+      });
+      ev.target.value = "";
+      if (!list.length) { msg("No encontré emisoras en ese archivo.", true); return; }
+      if (last) currentId = last.id;
+      save(); render();
+      var t = added ? "Se agregaron " + added + (added === 1 ? " emisora." : " emisoras.") : "Esa emisora ya estaba en tu lista.";
+      if (skipped) t += " " + skipped + " no se pudieron usar (direcciones http).";
+      msg(t + " Toca el botón de reproducir.");
+      closeDlg();
+    };
+    r.onerror = function () { msg("No pude leer el archivo.", true); };
+    r.readAsText(f);
+  });
+
+  /* ---------- icono para la pantalla de inicio ---------- */
+  try {
+    var c = document.createElement("canvas"); c.width = c.height = 180;
+    var g = c.getContext("2d");
+    g.fillStyle = "#0F1B26"; g.fillRect(0, 0, 180, 180);
+    g.strokeStyle = "#345166"; g.lineWidth = 3;
+    for (var i = 0; i <= 12; i++) { var x = 24 + i * 11; g.beginPath(); g.moveTo(x, 150); g.lineTo(x, i % 4 === 0 ? 118 : 133); g.stroke(); }
+    g.strokeStyle = "#FF6B4A"; g.lineWidth = 7; g.lineCap = "round";
+    g.beginPath(); g.moveTo(104, 34); g.lineTo(104, 150); g.stroke();
+    g.fillStyle = "#FF6B4A"; g.beginPath(); g.arc(104, 34, 12, 0, 7); g.fill();
+    iconURL = c.toDataURL("image/png");
+    var lk = document.createElement("link"); lk.rel = "apple-touch-icon"; lk.href = iconURL; document.head.appendChild(lk);
+  } catch (e) {}
+
+  paintToggle(); render();
+})();
+</script>
+</body>
 </html>
